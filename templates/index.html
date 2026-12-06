@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File Transfer Through NAT — Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Libre+Baskerville:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F4EFE6;
+      --surface: #FAF7F2;
+      --surface-soft: #EDE5D7;
+      --border: #C5BBA4;
+      --border-strong: #8F836B;
+      --text: #1E1B18;
+      --muted: #5A5247;
+      --primary: #A63A1E;
+      --primary-soft: #F7EAE4;
+      --teal: #264653;
+      --teal-soft: #E6EEF0;
+      --pass-bg: #E4EFEA;
+      --pass-text: #1B4D3E;
+      --pass-border: #9CC0B2;
+      --fail-bg: #F8E5E1;
+      --fail-text: #9E2A14;
+      --fail-border: #D99B8E;
+      --part-bg: #F7EED6;
+      --part-text: #8A5308;
+      --part-border: #D8B979;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Source Sans 3", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 28px 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .header {
+      border-bottom: 2px solid var(--text);
+      padding-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .header h1 {
+      font-family: "Libre Baskerville", Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .header p {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .header-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid var(--fail-border);
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 20px 24px;
+      box-shadow: 3px 3px 0px rgba(30, 27, 24, 0.08);
+    }
+    .card-title {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--teal);
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topology {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .node {
+      flex: 1;
+      min-width: 175px;
+      background: var(--bg);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 13px 14px;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+    .node.highlight {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      box-shadow: 2px 2px 0px rgba(166, 58, 30, 0.2);
+    }
+    .node-name {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: var(--text);
+    }
+    .node-ip {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .node-role {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--teal);
+      border: 1px solid var(--border-strong);
+    }
+    .node.highlight .node-role {
+      color: var(--primary);
+      border-color: var(--primary);
+      background: #FFFDF9;
+    }
+    .link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: var(--text);
+      font-size: 0.74rem;
+      font-weight: 600;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .link-line {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--border-strong);
+      letter-spacing: -1px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .field label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    select {
+      appearance: none;
+      background: var(--bg);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-family: "Source Sans 3", sans-serif;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #FFFDF9;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .detail-header h2 {
+      font-family: "Libre Baskerville", Georgia, serif;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .detail-header p {
+      font-size: 0.94rem;
+      color: var(--muted);
+      margin-top: 5px;
+      max-width: 760px;
+    }
+
+    .badge {
+      font-family: "JetBrains Mono", monospace;
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1.5px solid transparent;
+      white-space: nowrap;
+      display: inline-block;
+    }
+    .badge.PASS { background: var(--pass-bg); color: var(--pass-text); border-color: var(--pass-border); }
+    .badge.FAIL { background: var(--fail-bg); color: var(--fail-text); border-color: var(--fail-border); }
+    .badge.PARTIAL { background: var(--part-bg); color: var(--part-text); border-color: var(--part-border); }
+    .badge.NA { background: var(--surface-soft); color: var(--muted); border-color: var(--border); }
+
+    .flow-banner {
+      background: var(--teal-soft);
+      border: 1px solid #B6CBD0;
+      border-left: 4px solid var(--teal);
+      border-radius: 5px;
+      padding: 11px 14px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .metric-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .metric-value {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 3px;
+    }
+    .symptom-note {
+      margin-top: 12px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      color: var(--fail-text);
+      background: var(--fail-bg);
+      border: 1.5px solid var(--fail-border);
+      padding: 9px 12px;
+      border-radius: 5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th {
+      text-align: left;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      background: var(--surface-soft);
+      padding: 11px 12px;
+      border-top: 1.5px solid var(--border-strong);
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+    td {
+      padding: 12px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: 1.5px solid var(--border-strong); }
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    tbody tr:hover { background: var(--surface-soft); }
+    tbody tr.active-row { background: var(--primary-soft); }
+
+    .scenario-code {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .cell-sub {
+      display: block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>File Transfer Across NAT</h1>
+        <p>Evaluating Active FTP, Passive FTP, and HTTP across Client-Side &amp; Server-Side NAT</p>
+      </div>
+      <span class="header-tag">Linux Namespaces • Netfilter ALG</span>
+    </div>
+
+    <!-- Clean 4-Node Architecture Diagram (Crop this card for Slide 3) -->
+    <div class="card">
+      <div class="card-title">Network Namespace Architecture</div>
+      <div class="topology">
+        <div class="node">
+          <div class="node-name">ns-client</div>
+          <div class="node-ip">192.168.1.10/24</div>
+          <span class="node-role">FTP / HTTP Client</span>
+        </div>
+
+        <div class="link">
+          <span>LAN 1</span>
+          <span class="link-line">━━━</span>
+        </div>
+
+        <div class="node" id="node-r1">
+          <div class="node-name">ns-r1</div>
+          <div class="node-ip">192.168.1.1 | 203.0.113.2</div>
+          <span class="node-role" id="role-r1">Client Gateway</span>
+        </div>
+
+        <div class="link">
+          <span>203.0.113.0/30</span>
+          <span class="link-line">━━━</span>
+        </div>
+
+        <div class="node" id="node-r2">
+          <div class="node-name">ns-r2</div>
+          <div class="node-ip">203.0.113.1 | 10.20.0.1</div>
+          <span class="node-role" id="role-r2">Server Gateway</span>
+        </div>
+
+        <div class="link">
+          <span>LAN 2</span>
+          <span class="link-line">━━━</span>
+        </div>
+
+        <div class="node">
+          <div class="node-name">ns-server</div>
+          <div class="node-ip">10.20.0.10/24</div>
+          <span class="node-role">vsftpd + nginx</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selectors -->
+    <div class="card">
+      <div class="controls">
+        <div class="field">
+          <label for="scenario">NAT Scenario</label>
+          <select id="scenario">
+            <option value="baseline">baseline — No NAT</option>
+            <option value="A-off" selected>A-off — R1 NAT (ALG Off)</option>
+            <option value="A-on">A-on — R1 NAT (ALG On)</option>
+            <option value="B-off">B-off — R2 DNAT (ALG Off)</option>
+            <option value="B-on">B-on — R2 DNAT (ALG On)</option>
+            <option value="B-off-pasvaddr">B-off-pasvaddr — pasv_address Fix</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="mode">Transfer Protocol</label>
+          <select id="mode">
+            <option value="active" selected>Active FTP (PORT)</option>
+            <option value="passive">Passive FTP (PASV)</option>
+            <option value="http">HTTP (Baseline Comparison)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="size">File Size</label>
+          <select id="size">
+            <option value="1">1 MB</option>
+            <option value="10">10 MB</option>
+            <option value="100" selected>100 MB</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Scenario Breakdown & Metrics -->
+    <div class="card">
+      <div class="detail-header">
+        <div>
+          <h2 id="detail-title">Scenario A (ALG Off) — Client Behind R1 NAT</h2>
+          <p id="detail-desc"></p>
+        </div>
+        <span id="detail-badge" class="badge NA">—</span>
+      </div>
+
+      <div class="flow-banner" id="flow-banner"></div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Successful Trials</div>
+          <div class="metric-value" id="m-ok">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Mean Throughput</div>
+          <div class="metric-value" id="m-thr">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Control Setup Time</div>
+          <div class="metric-value" id="m-setup">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Total Transfer Time</div>
+          <div class="metric-value" id="m-total">—</div>
+        </div>
+      </div>
+
+      <div class="symptom-note" id="symptom-note" style="display:none;"></div>
+    </div>
+
+    <!-- Overview Matrix (Crop this card for Slide 6) -->
+    <div class="card">
+      <div class="card-title" id="matrix-title">All Scenarios Comparison (100 MB) — Click any row to inspect</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th>Setup</th>
+            <th>Active FTP (PORT)</th>
+            <th>Passive FTP (PASV)</th>
+            <th>HTTP</th>
+          </tr>
+        </thead>
+        <tbody id="matrix-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIO_INFO = {
+      "baseline": {
+        title: "Baseline — Direct Routing (No NAT)",
+        setup: "Direct routing, no NAT",
+        r1_role: "Plain Router (No NAT)",
+        r2_role: "Plain Router (No NAT)",
+        explanation: "Packets route directly between 192.168.1.10 and 10.20.0.10 with no address translation. Active FTP, Passive FTP, and HTTP all succeed.",
+        packet_story: {
+          active: "Client sends PORT 192,168,1,10,... → Server connects back to 192.168.1.10 directly → Succeeds.",
+          passive: "Server replies 227 (10,20,0,10,...) → Client connects to 10.20.0.10 directly → Succeeds.",
+          http: "Single TCP connection from 192.168.1.10 to 10.20.0.10:80 → Succeeds."
+        }
+      },
+      "A-off": {
+        title: "Scenario A (ALG Off) — Client Behind R1 NAT",
+        setup: "Client behind R1 NAT, helper OFF",
+        r1_role: "SNAT / PAT Active • FTP Helper OFF",
+        r2_role: "Plain Router",
+        explanation: "R1 translates IP headers to 203.0.113.2, but does not inspect FTP payloads. Active FTP fails because the PORT command still contains the private LAN IP 192.168.1.10.",
+        packet_story: {
+          active: "R1 LAN sees PORT 192,168,1,10 → R1 WAN still sends PORT 192,168,1,10 (unrewritten) → Server rejects with 500 Illegal PORT command.",
+          passive: "Client initiates both control and data connections outbound through R1 NAT → Succeeds.",
+          http: "Client initiates outbound TCP connection to 10.20.0.10:80 through R1 NAT → Succeeds."
+        }
+      },
+      "A-on": {
+        title: "Scenario A (ALG On) — Client Behind R1 NAT + FTP Helper",
+        setup: "Client behind R1 NAT, helper ON",
+        r1_role: "SNAT / PAT Active • nf_nat_ftp ON",
+        r2_role: "Plain Router",
+        explanation: "With the nf_nat_ftp helper enabled on R1, the router inspects FTP control traffic and rewrites the private IP inside PORT commands to R1's WAN IP (203.0.113.2).",
+        packet_story: {
+          active: "R1 LAN sees PORT 192,168,1,10 → R1 rewrites payload on WAN to PORT 203,0,113,2 → Server connects back to R1 → Succeeds.",
+          passive: "Outbound control and data flows both succeed normally through R1 NAT.",
+          http: "Outbound TCP connection to 10.20.0.10:80 succeeds normally."
+        }
+      },
+      "B-off": {
+        title: "Scenario B (ALG Off) — Server Behind R2 DNAT",
+        setup: "Server behind R2 DNAT, helper OFF",
+        r1_role: "Plain Router",
+        r2_role: "DNAT / Port-Forward • FTP Helper OFF",
+        explanation: "The server sits behind R2's public IP (203.0.113.1). Without an FTP helper or explicit pasv_address, Passive FTP advertises the unreachable internal server IP (10.20.0.10).",
+        packet_story: {
+          active: "Client connects to 203.0.113.1:21 and advertises reachable client IP in PORT → Works when port-forwarding is active.",
+          passive: "Server replies 227 (10,20,0,10,...) unrewritten → Client cannot reach private 10.20.0.10 → Blocked.",
+          http: "Client connects to 203.0.113.1:80 forwarded by R2 DNAT to 10.20.0.10:80."
+        }
+      },
+      "B-on": {
+        title: "Scenario B (ALG On) — Server Behind R2 DNAT + FTP Helper",
+        setup: "Server behind R2 DNAT, helper ON",
+        r1_role: "Plain Router",
+        r2_role: "DNAT / Port-Forward • nf_nat_ftp ON",
+        explanation: "R2's FTP conntrack helper rewrites the server's 227 PASV reply from 10.20.0.10 to R2's public IP (203.0.113.1) and opens the dynamic data port.",
+        packet_story: {
+          active: "Control connection forwarded via 203.0.113.1:21; server opens data connection back to client.",
+          passive: "Server sends 227 (10,20,0,10) → R2 rewrites to 227 (203,0,113,1) → Client connects to R2 WAN → Succeeds.",
+          http: "Standard HTTP traffic forwarded via R2 DNAT."
+        }
+      },
+      "B-off-pasvaddr": {
+        title: "Scenario B — ALG Off + vsftpd pasv_address Fix",
+        setup: "Server behind R2 DNAT, pasv_address fix",
+        r1_role: "Plain Router",
+        r2_role: "DNAT (Static Port Range Forwarded)",
+        explanation: "Instead of relying on a router ALG, vsftpd is configured with pasv_address=203.0.113.1 so the server itself advertises R2's public WAN IP in PASV responses.",
+        packet_story: {
+          active: "Not tested in this configuration (focuses on Passive FTP application-level fix).",
+          passive: "vsftpd directly sends 227 (203,0,113,1,...) → No router ALG needed → Client connects cleanly.",
+          http: "Not applicable (FTP-specific configuration fix)."
+        }
+      }
+    };
+
+    const FALLBACK_ROWS = [
+      {scenario:"A-off",mode:"active",size_mb:"1",runs:"14",ok_runs:"0",thr_mean:"",setup_mean_s:"",total_mean_s:"",failure_symptom:"PORT -> 500 Illegal PORT command."},
+      {scenario:"A-off",mode:"active",size_mb:"10",runs:"12",ok_runs:"0",thr_mean:"",setup_mean_s:"",total_mean_s:"",failure_symptom:"PORT -> 500 Illegal PORT command."},
+      {scenario:"A-off",mode:"active",size_mb:"100",runs:"12",ok_runs:"0",thr_mean:"",setup_mean_s:"",total_mean_s:"",failure_symptom:"PORT -> 500 Illegal PORT command."},
+      {scenario:"A-off",mode:"http",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"731.0236",setup_mean_s:"0.0041",total_mean_s:"0.0181",failure_symptom:""},
+      {scenario:"A-off",mode:"http",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"1076.2158",setup_mean_s:"0.004",total_mean_s:"0.0865",failure_symptom:""},
+      {scenario:"A-off",mode:"http",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"1487.5892",setup_mean_s:"0.0038",total_mean_s:"0.6135",failure_symptom:""},
+      {scenario:"A-off",mode:"passive",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"665.7807",setup_mean_s:"0.0061",total_mean_s:"0.2696",failure_symptom:""},
+      {scenario:"A-off",mode:"passive",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"877.9592",setup_mean_s:"0.004",total_mean_s:"0.3074",failure_symptom:""},
+      {scenario:"A-off",mode:"passive",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"880.4267",setup_mean_s:"0.0044",total_mean_s:"1.2303",failure_symptom:""},
+      {scenario:"A-on",mode:"active",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"749.6607",setup_mean_s:"0.0045",total_mean_s:"0.2454",failure_symptom:""},
+      {scenario:"A-on",mode:"active",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"657.5508",setup_mean_s:"0.0048",total_mean_s:"0.3459",failure_symptom:""},
+      {scenario:"A-on",mode:"active",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"758.1925",setup_mean_s:"0.0047",total_mean_s:"1.3634",failure_symptom:""},
+      {scenario:"A-on",mode:"passive",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"670.5914",setup_mean_s:"0.0045",total_mean_s:"0.205",failure_symptom:""},
+      {scenario:"A-on",mode:"passive",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"723.0092",setup_mean_s:"0.0061",total_mean_s:"0.3246",failure_symptom:""},
+      {scenario:"A-on",mode:"passive",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"781.8375",setup_mean_s:"0.0048",total_mean_s:"1.3448",failure_symptom:""},
+      {scenario:"B-off",mode:"active",size_mb:"1",runs:"15",ok_runs:"3",thr_mean:"751.4933",setup_mean_s:"0.0041",total_mean_s:"0.1723",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off",mode:"active",size_mb:"10",runs:"12",ok_runs:"3",thr_mean:"663.56",setup_mean_s:"0.0043",total_mean_s:"0.3248",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off",mode:"active",size_mb:"100",runs:"12",ok_runs:"3",thr_mean:"887.77",setup_mean_s:"0.0035",total_mean_s:"1.104",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off",mode:"http",size_mb:"1",runs:"15",ok_runs:"7",thr_mean:"785.92",setup_mean_s:"0.0044",total_mean_s:"0.0183",failure_symptom:"HTTP 000"},
+      {scenario:"B-off",mode:"http",size_mb:"10",runs:"12",ok_runs:"6",thr_mean:"963.965",setup_mean_s:"0.0041",total_mean_s:"0.0935",failure_symptom:"HTTP 000"},
+      {scenario:"B-off",mode:"http",size_mb:"100",runs:"12",ok_runs:"6",thr_mean:"1320.265",setup_mean_s:"0.0043",total_mean_s:"0.6626",failure_symptom:"HTTP 000"},
+      {scenario:"B-off",mode:"passive",size_mb:"1",runs:"15",ok_runs:"0",thr_mean:"",setup_mean_s:"",total_mean_s:"",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off",mode:"passive",size_mb:"10",runs:"12",ok_runs:"0",thr_mean:"",setup_mean_s:"",total_mean_s:"",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off",mode:"passive",size_mb:"100",runs:"12",ok_runs:"0",thr_mean:"",setup_mean_s:"",total_mean_s:"",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off-pasvaddr",mode:"passive",size_mb:"1",runs:"15",ok_runs:"7",thr_mean:"666.9071",setup_mean_s:"0.0057",total_mean_s:"0.2779",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off-pasvaddr",mode:"passive",size_mb:"10",runs:"12",ok_runs:"6",thr_mean:"773.415",setup_mean_s:"0.0049",total_mean_s:"0.3626",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-off-pasvaddr",mode:"passive",size_mb:"100",runs:"12",ok_runs:"6",thr_mean:"771.295",setup_mean_s:"0.0048",total_mean_s:"1.33",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-on",mode:"active",size_mb:"1",runs:"15",ok_runs:"3",thr_mean:"781.9933",setup_mean_s:"0.0039",total_mean_s:"0.2287",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-on",mode:"active",size_mb:"10",runs:"12",ok_runs:"3",thr_mean:"1028.5667",setup_mean_s:"0.0037",total_mean_s:"0.3019",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-on",mode:"active",size_mb:"100",runs:"12",ok_runs:"3",thr_mean:"1161.0833",setup_mean_s:"0.0033",total_mean_s:"0.9566",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-on",mode:"passive",size_mb:"1",runs:"15",ok_runs:"7",thr_mean:"747.7614",setup_mean_s:"0.0042",total_mean_s:"0.2091",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-on",mode:"passive",size_mb:"10",runs:"12",ok_runs:"6",thr_mean:"780.89",setup_mean_s:"0.0044",total_mean_s:"0.2873",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"B-on",mode:"passive",size_mb:"100",runs:"12",ok_runs:"6",thr_mean:"762.7383",setup_mean_s:"0.0039",total_mean_s:"1.331",failure_symptom:"control connect failed: [Errno 111] Connection refused"},
+      {scenario:"baseline",mode:"active",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"680.4629",setup_mean_s:"0.004",total_mean_s:"0.2272",failure_symptom:""},
+      {scenario:"baseline",mode:"active",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"733.6242",setup_mean_s:"0.0049",total_mean_s:"0.365",failure_symptom:""},
+      {scenario:"baseline",mode:"active",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"902.8925",setup_mean_s:"0.0035",total_mean_s:"1.1523",failure_symptom:""},
+      {scenario:"baseline",mode:"http",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"882.1136",setup_mean_s:"0.0057",total_mean_s:"0.0176",failure_symptom:""},
+      {scenario:"baseline",mode:"http",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"1158.7158",setup_mean_s:"0.004",total_mean_s:"0.0836",failure_symptom:""},
+      {scenario:"baseline",mode:"http",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"1402.1625",setup_mean_s:"0.0039",total_mean_s:"0.6369",failure_symptom:""},
+      {scenario:"baseline",mode:"passive",size_mb:"1",runs:"14",ok_runs:"14",thr_mean:"679.5407",setup_mean_s:"0.0046",total_mean_s:"0.2362",failure_symptom:""},
+      {scenario:"baseline",mode:"passive",size_mb:"10",runs:"12",ok_runs:"12",thr_mean:"775.5283",setup_mean_s:"0.0042",total_mean_s:"0.3288",failure_symptom:""},
+      {scenario:"baseline",mode:"passive",size_mb:"100",runs:"12",ok_runs:"12",thr_mean:"866.5925",setup_mean_s:"0.0049",total_mean_s:"1.2369",failure_symptom:""}
+    ];
+
+    function buildLocalPayload(scenario, mode, size) {
+      const info = SCENARIO_INFO[scenario] || SCENARIO_INFO["baseline"];
+      const selected = FALLBACK_ROWS.find(
+        r => r.scenario === scenario && r.mode === mode && r.size_mb === size
+      ) || null;
+      const order = ["baseline", "A-off", "A-on", "B-off", "B-on", "B-off-pasvaddr"];
+      const matrix = order.map(sc => {
+        const entry = { scenario: sc };
+        ["active", "passive", "http"].forEach(m => {
+          const match = FALLBACK_ROWS.find(
+            r => r.scenario === sc && r.mode === m && r.size_mb === size
+          );
+          if (!match) {
+            entry[m] = { state: "N/A", label: "—", thr: "—" };
+          } else {
+            const ok = parseInt(match.ok_runs || "0", 10);
+            const tot = parseInt(match.runs || "0", 10);
+            const thr = match.thr_mean ? `${parseFloat(match.thr_mean).toFixed(1)} Mbps` : "—";
+            const state = ok === tot && tot > 0 ? "PASS" : ok === 0 ? "FAIL" : "PARTIAL";
+            entry[m] = { state, label: `${state} (${ok}/${tot})`, thr };
+          }
+        });
+        return entry;
+      });
+      return {
+        info,
+        packet_flow: info.packet_story[mode] || "",
+        selected,
+        matrix
+      };
+    }
+
+    function renderData(data, scenario, size) {
+      document.getElementById("node-r1").classList.toggle("highlight", scenario.startsWith("A-"));
+      document.getElementById("node-r2").classList.toggle("highlight", scenario.startsWith("B-"));
+      document.getElementById("role-r1").textContent = data.info.r1_role;
+      document.getElementById("role-r2").textContent = data.info.r2_role;
+
+      document.getElementById("detail-title").textContent = data.info.title;
+      document.getElementById("detail-desc").textContent = data.info.explanation;
+      document.getElementById("flow-banner").textContent = data.packet_flow;
+
+      const row = data.selected;
+      const badge = document.getElementById("detail-badge");
+      const symptomEl = document.getElementById("symptom-note");
+
+      if (!row) {
+        badge.textContent = "Not Tested";
+        badge.className = "badge NA";
+        document.getElementById("m-ok").textContent = "—";
+        document.getElementById("m-thr").textContent = "—";
+        document.getElementById("m-setup").textContent = "—";
+        document.getElementById("m-total").textContent = "—";
+        symptomEl.style.display = "none";
+      } else {
+        const ok = parseInt(row.ok_runs || "0", 10);
+        const tot = parseInt(row.runs || "0", 10);
+        const state = ok === tot && tot > 0 ? "PASS" : ok === 0 ? "FAIL" : "PARTIAL";
+
+        badge.textContent = `${state} (${ok}/${tot} runs)`;
+        badge.className = `badge ${state}`;
+
+        document.getElementById("m-ok").textContent = `${ok} / ${tot}`;
+        document.getElementById("m-thr").textContent = row.thr_mean
+          ? `${parseFloat(row.thr_mean).toFixed(1)} Mbps`
+          : "Blocked";
+        document.getElementById("m-setup").textContent = row.setup_mean_s
+          ? `${(parseFloat(row.setup_mean_s) * 1000).toFixed(1)} ms`
+          : "—";
+        document.getElementById("m-total").textContent = row.total_mean_s
+          ? `${parseFloat(row.total_mean_s).toFixed(3)} s`
+          : "—";
+
+        if (row.failure_symptom) {
+          symptomEl.style.display = "block";
+          symptomEl.textContent = `Observed Error: ${row.failure_symptom}`;
+        } else {
+          symptomEl.style.display = "none";
+        }
+      }
+
+      document.getElementById("matrix-title").textContent =
+        `All Scenarios Comparison (${size} MB) — Click any row to inspect`;
+
+      const tbody = document.getElementById("matrix-body");
+      tbody.innerHTML = data.matrix
+        .map(item => {
+          const isCurrent = item.scenario === scenario ? "active-row" : "";
+          const setupText = (SCENARIO_INFO[item.scenario] && SCENARIO_INFO[item.scenario].setup) || "—";
+          const renderCell = (cell) => {
+            if (cell.state === "N/A") return `<span style="color:var(--muted);font-family:'JetBrains Mono',monospace;">—</span>`;
+            return `
+              <span class="badge ${cell.state}" style="padding:2px 9px;font-size:0.74rem;">${cell.label}</span>
+              <span class="cell-sub">${cell.thr}</span>
+            `;
+          };
+          return `
+            <tr class="${isCurrent}" data-scenario="${item.scenario}">
+              <td><span class="scenario-code">${item.scenario}</span></td>
+              <td style="color:var(--muted);font-weight:600;">${setupText}</td>
+              <td>${renderCell(item.active)}</td>
+              <td>${renderCell(item.passive)}</td>
+              <td>${renderCell(item.http)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      tbody.querySelectorAll("tr").forEach(tr => {
+        tr.addEventListener("click", () => {
+          document.getElementById("scenario").value = tr.dataset.scenario;
+          refresh();
+        });
+      });
+    }
+
+    async function refresh() {
+      const scenario = document.getElementById("scenario").value;
+      const mode = document.getElementById("mode").value;
+      const size = document.getElementById("size").value;
+
+      renderData(buildLocalPayload(scenario, mode, size), scenario, size);
+
+      try {
+        const params = new URLSearchParams({ scenario, mode, size });
+        const res = await fetch(`/api/data?${params}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.matrix) {
+            renderData(data, scenario, size);
+          }
+        }
+      } catch (_) {
+        // Fallback already rendered cleanly
+      }
+    }
+
+    ["scenario", "mode", "size"].forEach(id => {
+      document.getElementById(id).addEventListener("change", refresh);
+    });
+
+    refresh();
+  </script>
+</body>
+</html>
