@@ -1,3 +1,0 @@
-tcp      6 119 TIME_WAIT src=192.168.1.10 dst=10.20.0.10 sport=49390 dport=21 src=10.20.0.10 dst=203.0.113.2 sport=21 dport=49390 [ASSURED] mark=0 helper=ftp use=2
-tcp      6 119 TIME_WAIT src=192.168.1.10 dst=10.20.0.10 sport=41234 dport=50007 src=10.20.0.10 dst=203.0.113.2 sport=50007 dport=41234 [ASSURED] mark=0 use=1
-conntrack v1.4.6 (conntrack-tools): 2 flow entries have been shown.

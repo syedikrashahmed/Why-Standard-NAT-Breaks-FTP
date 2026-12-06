@@ -1,2 +1,0 @@
-tcp      6 118 TIME_WAIT src=192.168.1.10 dst=203.0.113.1 sport=49820 dport=80 src=10.20.0.10 dst=192.168.1.10 sport=80 dport=49820 [ASSURED] mark=0 use=1
-conntrack v1.4.6 (conntrack-tools): 1 flow entries have been shown.
