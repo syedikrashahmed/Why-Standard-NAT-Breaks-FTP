@@ -1,0 +1,3 @@
+tcp      6 119 TIME_WAIT src=192.168.1.10 dst=203.0.113.1 sport=58594 dport=50000 src=10.20.0.10 dst=192.168.1.10 sport=50000 dport=58594 [ASSURED] mark=0 use=1
+tcp      6 119 TIME_WAIT src=192.168.1.10 dst=203.0.113.1 sport=44034 dport=21 src=10.20.0.10 dst=192.168.1.10 sport=21 dport=44034 [ASSURED] mark=0 use=1
+conntrack v1.4.6 (conntrack-tools): 2 flow entries have been shown.
